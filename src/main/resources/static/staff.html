@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Staff</title>
+<style>
+body{font-family:sans-serif;max-width:700px;margin:auto;padding:16px}
+input,button{margin:3px;padding:6px}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:6px}
+</style>
+<h1>Staff Page</h1><a href="/">Back to booking</a>
+<h2>Reports</h2><div id="reports"></div>
+<h2>Rooms</h2>
+<form id="form">
+<input name="name" placeholder="Room name" required>
+<input name="max_players" type="number" min="1" max="8" placeholder="Max players" required>
+<input name="price" type="number" min="0" step="0.01" placeholder="Price" required>
+<button>Save</button><button type="reset">Clear</button>
+</form>
+<h3 id="title"></h3><table id="grid"></table>
+<script>
+const $=id=>document.getElementById(id),form=$('form');
+let editId=null;
+function button(parent,label,action){
+  const b=document.createElement('button');b.textContent=label;b.onclick=action;parent.append(b);
+}
+async function send(url,method,body){
+  const r=await fetch('/api/staff/'+url,{method,headers:{'Content-Type':'application/json'},body:body&&JSON.stringify(body)});
+  if(!r.ok)return alert(await r.text());
+  form.reset();showRooms();
+}
+async function show(url,title,isRooms){
+  const rows=await (await fetch('/api/staff/'+url)).json(),g=$('grid');
+  $('title').textContent=title;g.innerHTML='';
+  if(!rows.length){g.insertRow().insertCell().textContent='Nothing to show.';return}
+  const head=g.insertRow();Object.keys(rows[0]).forEach(k=>head.insertCell().textContent=k);
+  rows.forEach(row=>{
+    const tr=g.insertRow();Object.values(row).forEach(v=>tr.insertCell().textContent=v);
+    if(isRooms){
+      const td=tr.insertCell();
+      button(td,'Edit',()=>{editId=row.id;for(const k of ['name','max_players','price'])form.elements[k].value=row[k]});
+      button(td,'Delete',()=>confirm('Delete this room?')&&send('rooms/'+row.id,'DELETE'));
+    }
+  });
+}
+const showRooms=()=>show('rooms','All rooms',true);
+form.onreset=()=>editId=null;
+form.onsubmit=e=>{e.preventDefault();send('rooms'+(editId?'/'+editId:''),editId?'PUT':'POST',Object.fromEntries(new FormData(form)))};
+['revenue','busiest_days','repeat_customers','staff_workload','unbooked_rooms'].forEach(n=>button($('reports'),n.replace('_',' '),()=>show('reports/'+n,n.replace('_',' '))));
+button($('reports'),'all rooms',showRooms);
+showRooms();
+</script>

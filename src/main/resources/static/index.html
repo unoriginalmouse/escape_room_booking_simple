@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Book an Escape Room</title>
+<style>
+body{font-family:sans-serif;max-width:420px;margin:auto;padding:16px}
+input,select,button{width:100%;box-sizing:border-box;padding:8px;margin:4px 0 10px}
+</style>
+<h1>Book an Escape Room</h1>
+<form id="form">
+Name <input name="name" required>
+Email <input name="email" type="email" required>
+Party size <input name="partySize" type="number" min="1" max="8" required>
+Date (Monday to Friday) <input name="date" type="date" required>
+Time <select name="hour"></select>
+Name on card <input name="cardName" required>
+Card number (use a fake one) <input name="card" pattern="\d{16}" title="16 digits" required>
+Expiry <input name="cardExpiry" placeholder="MM/YY" pattern="(0[1-9]|1[0-2])/\d\d" required>
+CVV <input name="cvv" type="password" pattern="\d{3,4}" required>
+<button>Book</button>
+</form>
+<h2>Find or cancel a booking</h2>
+<form id="find">Email <input name="email" type="email" required><button>Find</button></form>
+<div id="list"></div>
+<script>
+const form=document.getElementById('form'),list=document.getElementById('list');
+for(let h=9;h<=16;h++)form.hour.add(new Option((h%12||12)+':00 '+(h<12?'AM':'PM'),h));
+const describe=b=>`${b.time}: ${b.room} with ${b.game_master}, ${b.party_size} players, $${b.price}`;
+form.onsubmit=async e=>{
+  e.preventDefault();
+  const data=Object.fromEntries(new FormData(form));
+  data.cardLast4=data.card.slice(-4);delete data.card;delete data.cvv; // never send or store these
+  const r=await fetch('/api/bookings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+  if(!r.ok)return alert(await r.text());
+  alert('Booked! '+describe(await r.json()));form.reset();
+};
+async function find(email){
+  const rows=await (await fetch('/api/bookings?email='+encodeURIComponent(email))).json();
+  list.textContent=rows.length?'':'No bookings found.';
+  rows.forEach(b=>{
+    const p=document.createElement('p'),x=document.createElement('button');
+    p.textContent=describe(b);x.textContent='Cancel booking';
+    x.onclick=async()=>{
+      if(!confirm('Cancel this booking?'))return;
+      await fetch(`/api/bookings/${b.id}?email=${encodeURIComponent(email)}`,{method:'DELETE'});find(email);
+    };
+    p.append(x);list.append(p);
+  });
+}
+document.getElementById('find').onsubmit=e=>{e.preventDefault();find(e.target.email.value)};
+</script>
